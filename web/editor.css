@@ -1,0 +1,95 @@
+/* Editatron 2000 — minimal dark editor chrome. */
+:root {
+  --bg: #1e1e1e;
+  --fg: #d4d4d4;
+  --gutter-fg: #858585;
+  --caret: #aeafad;
+  --selection: #264f78;
+  --mono: "JetBrains Mono", "Fira Code", "Cascadia Code", Consolas, Menlo, monospace;
+}
+
+* { box-sizing: border-box; }
+
+html, body { height: 100%; }
+body {
+  margin: 0;
+  overflow: hidden;
+  background: var(--bg);
+  font-family: var(--mono);
+  font-size: 14px;
+  line-height: 21px;
+}
+
+#app { display: flex; height: 100vh; }
+
+/* Line-number gutter: fixed column, content translated to follow scrolling. */
+#gutter {
+  flex: none;
+  width: 56px;
+  overflow: hidden;
+  background: var(--bg);
+  user-select: none;
+}
+#gutter-inner {
+  padding: 8px 16px 8px 0;
+  text-align: right;
+  color: var(--gutter-fg);
+  white-space: pre;
+  will-change: transform;
+}
+
+/* Editing area: a transparent textarea (owns caret, selection, scrolling)
+   stacked over a <pre> that renders the same text with syntax colors. */
+#area { position: relative; flex: 1; min-width: 0; overflow: hidden; }
+
+#hl {
+  position: absolute;
+  top: 0; left: 0;
+  height: 100%;
+  width: max-content;
+  min-width: 100%;
+  margin: 0;
+  padding: 8px 12px;
+  white-space: pre;
+  color: var(--fg);
+  pointer-events: none;
+  will-change: transform;
+}
+
+#input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  border: 0;
+  padding: 8px 12px;
+  background: transparent;
+  color: transparent;          /* text is painted by #hl */
+  caret-color: var(--caret);
+  resize: none;
+  outline: none;
+  overflow: auto;
+  white-space: pre;
+  font: inherit;
+  line-height: 21px;
+  tab-size: 4;
+}
+#input::selection { background: var(--selection); color: transparent; }
+
+/* Scrollbars */
+#input { scrollbar-width: thin; scrollbar-color: #424242 transparent; }
+#input::-webkit-scrollbar { width: 12px; height: 12px; }
+#input::-webkit-scrollbar-thumb { background: #424242; }
+#input::-webkit-scrollbar-thumb:hover { background: #4f4f4f; }
+#input::-webkit-scrollbar-corner { background: transparent; }
+
+/* Syntax colors (Java) */
+.t-kw   { color: #569cd6; }
+.t-str  { color: #ce9178; }
+.t-com  { color: #6a9955; font-style: italic; }
+.t-num  { color: #b5cea8; }
+.t-ann  { color: #dcdcaa; }
+.t-fn   { color: #dcdcaa; }
+.t-type { color: #4ec9b0; }
+.t-var  { color: #9cdcfe; }

@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Editatron 2000</title>
+<link rel="stylesheet" href="editor.css">
+</head>
+<body>
+<main id="app">
+  <div id="gutter"><div id="gutter-inner"></div></div>
+  <div id="area">
+    <pre id="hl" aria-hidden="true"></pre>
+    <textarea id="input" spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off">public class Main {
+    public static void main(String[] args) {
+        System.out.println("Hello, Editatron 2000!");
+
+        for (int i = 0; i &lt; 3; i++) {
+            System.out.println("i = " + i);
+        }
+    }
+}</textarea>
+  </div>
+</main>
+<script src="editor.js"></script>
+</body>
+</html>
