@@ -1,4 +1,5 @@
 /* Editatron 2000 — minimal dark editor chrome. */
+
 :root {
   --bg: #1e1e1e;
   --fg: #d4d4d4;
@@ -20,7 +21,34 @@ body {
   line-height: 21px;
 }
 
-#app { display: flex; height: 100vh; }
+#app { display: flex; flex-direction: column; height: 100vh; }
+
+#toolbar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  height: 38px;
+  padding: 0 8px;
+  border-bottom: 1px solid #333;
+  background: #252526;
+}
+#toolbar button {
+  height: 26px;
+  padding: 0 9px;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--fg);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+#toolbar button:hover:not(:disabled) { background: #383838; }
+#toolbar button:focus-visible { outline: 1px solid #569cd6; }
+#toolbar button:disabled { color: #777; cursor: default; }
+
+#workspace { display: flex; flex: 1; min-height: 0; }
 
 /* Line-number gutter: fixed column, content translated to follow scrolling. */
 #gutter {

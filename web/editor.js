@@ -18,6 +18,9 @@
   const ta = document.getElementById("input");
   const hl = document.getElementById("hl");
   const gutterInner = document.getElementById("gutter-inner");
+  const undoButton = document.getElementById("undo");
+  const redoButton = document.getElementById("redo");
+  const history = new window.ChangeHistory(ta);
 
   /* ---------- Java tokenizer ---------- */
 
@@ -72,6 +75,43 @@
   const listeners = [];
   let raf = 0;
   let lastLines = -1;
+  let lastValue = ta.value;
+  let pendingInput = null;
+
+  const selection = () => ({ start: ta.selectionStart, end: ta.selectionEnd });
+
+  function recordChange(before, after, selectionBefore, selectionAfter, inputType, coalesce = false) {
+    if (before !== after) {
+      history.record(window.Change.between(before, after, selectionBefore, selectionAfter, inputType), coalesce);
+    }
+    lastValue = after;
+    pendingInput = null;
+  }
+
+  function syncHistoryControls() {
+    undoButton.disabled = !history.canUndo;
+    redoButton.disabled = !history.canRedo;
+  }
+
+  function undo() {
+    if (!history.undo()) return;
+    lastValue = ta.value;
+    update();
+  }
+
+  function redo() {
+    if (!history.redo()) return;
+    lastValue = ta.value;
+    update();
+  }
+
+  function replaceSelection(text, inputType = "insertText") {
+    const before = ta.value;
+    const selectionBefore = selection();
+    ta.setRangeText(text, ta.selectionStart, ta.selectionEnd, "end");
+    recordChange(before, ta.value, selectionBefore, selection(), inputType);
+    update();
+  }
 
   function update() {
     const value = ta.value;
@@ -85,6 +125,7 @@
       }
     });
     for (const fn of listeners) fn(value);
+    syncHistoryControls();
   }
 
   // Keep the highlight layer and gutter registered with the textarea's scroll.
@@ -95,26 +136,53 @@
 
   // Tab inserts four spaces instead of moving focus.
   ta.addEventListener("keydown", (e) => {
-    if (e.key !== "Tab") return;
-    e.preventDefault();
-    ta.setRangeText("    ", ta.selectionStart, ta.selectionEnd, "end");
+    const modifier = e.ctrlKey || e.metaKey;
+    if (modifier && e.key.toLowerCase() === "z") {
+      e.preventDefault();
+      if (e.shiftKey) redo();
+      else undo();
+      return;
+    }
+    if (modifier && e.key.toLowerCase() === "y") {
+      e.preventDefault();
+      redo();
+      return;
+    }
+    if (e.key === "Tab") {
+      e.preventDefault();
+      replaceSelection("    ");
+    }
+  });
+
+  ta.addEventListener("beforeinput", (e) => {
+    pendingInput = { selection: selection(), inputType: e.inputType };
+  });
+
+  ta.addEventListener("input", (e) => {
+    const beforeSelection = pendingInput?.selection || selection();
+    recordChange(lastValue, ta.value, beforeSelection, selection(), pendingInput?.inputType || e.inputType, true);
     update();
   });
 
-  ta.addEventListener("input", update);
+  undoButton.addEventListener("click", undo);
+  redoButton.addEventListener("click", redo);
 
   /* ---------- public API ---------- */
 
   window.editor = {
     getValue: () => ta.value,
     setValue(text) {
+      const before = ta.value;
+      const selectionBefore = selection();
       ta.value = String(text);
+      recordChange(before, ta.value, selectionBefore, selection(), "setValue");
       update();
     },
     insert(text) {
-      ta.setRangeText(String(text), ta.selectionStart, ta.selectionEnd, "end");
-      update();
+      replaceSelection(String(text));
     },
+    undo,
+    redo,
     onChange(fn) {
       if (typeof fn !== "function") throw new TypeError("onChange expects a function");
       listeners.push(fn);

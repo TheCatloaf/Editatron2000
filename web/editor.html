@@ -8,10 +8,16 @@
 </head>
 <body>
 <main id="app">
-  <div id="gutter"><div id="gutter-inner"></div></div>
-  <div id="area">
-    <pre id="hl" aria-hidden="true"></pre>
-    <textarea id="input" spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off">public class Main {
+  <div id="toolbar" role="toolbar" aria-label="Edit history">
+    <button id="undo" type="button" title="Undo (Ctrl+Z)" aria-label="Undo" disabled>Undo</button>
+    <button id="redo" type="button" title="Redo (Ctrl+Y)" aria-label="Redo" disabled>Redo</button>
+  </div>
+  <div id="workspace">
+    <div id="gutter"><div id="gutter-inner"></div></div>
+    <div id="area">
+      <pre id="hl" aria-hidden="true"></pre>
+      <textarea id="input" spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off">public class Main {
+
     public static void main(String[] args) {
         System.out.println("Hello, Editatron 2000!");
 
@@ -20,8 +26,10 @@
         }
     }
 }</textarea>
+    </div>
   </div>
 </main>
+<script src="change.js"></script>
 <script src="editor.js"></script>
 </body>
 </html>
