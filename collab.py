@@ -18,7 +18,9 @@ MAX_HISTORY = 500   # retained change entries per room
 MAX_RUNS = 100      # retained undo runs per room
 RUN_SPLIT_MS = 1500  # ms of server-receive silence that starts a new run
 
-SAFE_FILE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$")
+SAFE_FILE = re.compile(
+    r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}(?:/[A-Za-z0-9][A-Za-z0-9_.-]{0,63})*$"
+)
 
 
 class ResyncNeeded(Exception):

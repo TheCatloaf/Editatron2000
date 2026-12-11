@@ -21,17 +21,16 @@
 (() => {
   "use strict";
 
-  const FILE = "test.java";   // single shared file for now — rooms scale later
-
   function wsUrl() {
     const proto = location.protocol === "https:" ? "wss:" : "ws:";
     return `${proto}//${location.host}/ws`;
   }
 
   class CollabClient {
-    constructor(editor, file = FILE) {
+    constructor(editor) {
       this.editor = editor;
-      this.file = file;
+      this.file = null;
+      this.openFiles = new Set();
       this.session = null;
       this.rev = -1;          // last server revision we have mirrored
       this.seq = 0;
@@ -41,19 +40,33 @@
       this.reconnectDelay = 500;
 
       this.editor.setUndoHandlers({
-        undo: () => this.send({ type: "undo", file }),
-        redo: () => this.send({ type: "redo", file }),
+        undo: () => this.file && this.send({ type: "undo", file: this.file }),
+        redo: () => this.file && this.send({ type: "redo", file: this.file }),
       });
       this.editor.onUserEdit((before, after) => this.onUserEdit(before, after));
 
       this.connect();
     }
 
+    openFile(file) {
+      if (typeof file !== "string" || !file) return;
+      this.file = file;
+      this.openFiles.add(file);
+      this.rev = -1;
+      this.awaiting = false;
+      this.ackedText = null;
+      this.pendingAfter = null;
+      this.editor.setValue("");
+      document.getElementById("status").textContent = `Loading ${file}…`;
+      this.send({ type: "load", file });
+      window.dispatchEvent(new CustomEvent("file-opened", { detail: file }));
+    }
+
     connect() {
       this.ws = new WebSocket(wsUrl());
       this.ws.onopen = () => {
         this.reconnectDelay = 500;
-        // welcome determines the session; load follows to fetch the file.
+        // welcome determines the session; project_files chooses the first file.
       };
       this.ws.onmessage = (e) => this.receive(e.data);
       this.ws.onclose = () => {
@@ -61,6 +74,7 @@
         this.rev = -1;
         this.awaiting = false;
         this.editor.syncHistoryButtons(false, false);
+        document.getElementById("status").textContent = "Disconnected — reconnecting…";
         setTimeout(() => this.connect(), this.reconnectDelay);
         this.reconnectDelay = Math.min(this.reconnectDelay * 2, 5000);
       };
@@ -82,11 +96,40 @@
       switch (message.type) {
         case "welcome":
           this.session = message.session;
-          this.send({ type: "load", file: this.file });
+          this.send({ type: "watch" });
+          if (this.file) this.send({ type: "load", file: this.file });
           break;
         case "load": this.onLoad(message); break;
         case "change": this.onChange(message); break;
         case "noop": this.syncButtons(message); break;
+        case "project_files":
+          window.dispatchEvent(new CustomEvent("project-files", { detail: message.files }));
+          if (!this.file && message.files.length) this.openFile(message.files[0]);
+          break;
+        case "file_added":
+        case "file_removed":
+        case "file_changed":
+        case "file_renamed":
+        case "project_changed":
+          if (message.type === "file_renamed" && this.file &&
+              (this.file === message.old_file || this.file.startsWith(`${message.old_file}/`))) {
+            this.file = message.file + this.file.slice(message.old_file.length);
+            this.openFiles.delete(message.old_file);
+            this.openFiles.add(this.file);
+            document.getElementById("status").textContent = this.file;
+          }
+          if (message.type === "file_removed" && message.file === this.file) {
+            this.file = null;
+            this.rev = -1;
+            this.ackedText = null;
+            this.awaiting = false;
+            this.editor.setValue("");
+          }
+          window.dispatchEvent(new CustomEvent("project-event", { detail: message }));
+          if (message.type === "file_changed" && message.file === this.file) {
+            this.send({ type: "load", file: this.file });
+          }
+          break;
         case "error": console.error("[collab]", message.error); break;
       }
     }
@@ -99,6 +142,7 @@
       this.pendingAfter = null;
       this.editor.setValue(message.text);
       this.syncButtons(message);
+      document.getElementById("status").textContent = `${this.file} · revision ${this.rev}`;
     }
 
     onUserEdit(before, after) {

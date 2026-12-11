@@ -33,6 +33,29 @@ body {
   border-bottom: 1px solid #333;
   background: #252526;
 }
+#tabs {
+  display: flex;
+  align-self: stretch;
+  min-width: 0;
+  margin-left: 12px;
+  overflow-x: auto;
+}
+#tabs button {
+  max-width: 240px;
+  padding: 0 12px;
+  overflow: hidden;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  color: #aaa;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#tabs button.active {
+  border-bottom-color: #569cd6;
+  background: #1e1e1e;
+  color: var(--fg);
+}
 #toolbar button {
   height: 26px;
   padding: 0 9px;
@@ -49,6 +72,69 @@ body {
 #toolbar button:disabled { color: #777; cursor: default; }
 
 #workspace { display: flex; flex: 1; min-height: 0; }
+
+#explorer {
+  flex: none;
+  width: 220px;
+  overflow: auto;
+  border-right: 1px solid #333;
+  background: #252526;
+  color: var(--fg);
+  font-size: 12px;
+}
+.explorer-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 12px 8px;
+  color: #bbb;
+  font-size: 11px;
+  font-weight: bold;
+}
+.explorer-actions { display: flex; gap: 3px; }
+.explorer-actions button, .entry-actions button {
+  padding: 2px 4px;
+  border: 0;
+  border-radius: 2px;
+  background: transparent;
+  color: #aaa;
+  font: inherit;
+  font-size: 10px;
+  cursor: pointer;
+}
+.explorer-actions button:hover, .entry-actions button:hover { background: #454545; color: var(--fg); }
+#file-tree { padding-bottom: 8px; }
+.tree-row {
+  display: flex;
+  align-items: center;
+  min-height: 27px;
+  padding-right: 4px;
+}
+.file-entry {
+  flex: 1;
+  min-width: 0;
+  padding: 4px 0;
+  overflow: hidden;
+  border: 0;
+  background: transparent;
+  color: var(--fg);
+  font: inherit;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.folder-entry {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: #d7ba7d;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.file-entry:hover, .file-entry.active, .tree-row:hover { background: #37373d; }
+.entry-actions { display: none; flex: none; }
+.tree-row:hover .entry-actions, .tree-row:focus-within .entry-actions { display: flex; }
 
 /* Line-number gutter: fixed column, content translated to follow scrolling. */
 #gutter {
@@ -111,6 +197,16 @@ body {
 #input::-webkit-scrollbar-thumb { background: #424242; }
 #input::-webkit-scrollbar-thumb:hover { background: #4f4f4f; }
 #input::-webkit-scrollbar-corner { background: transparent; }
+
+#status {
+  flex: none;
+  height: 22px;
+  padding: 1px 10px;
+  background: #007acc;
+  color: white;
+  font-size: 11px;
+  line-height: 20px;
+}
 
 /* Syntax colors (Java) */
 .t-kw   { color: #569cd6; }

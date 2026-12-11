@@ -11,26 +11,30 @@
   <div id="toolbar" role="toolbar" aria-label="Edit history">
     <button id="undo" type="button" title="Undo (Ctrl+Z)" aria-label="Undo" disabled>Undo</button>
     <button id="redo" type="button" title="Redo (Ctrl+Y)" aria-label="Redo" disabled>Redo</button>
+    <div id="tabs" role="tablist" aria-label="Open files"></div>
   </div>
   <div id="workspace">
+    <aside id="explorer" aria-label="Project files">
+      <div class="explorer-heading">
+        <span>PROJECT</span>
+        <div class="explorer-actions">
+          <button id="new-file" type="button" title="Add file" aria-label="Add file">+ File</button>
+          <button id="new-folder" type="button" title="Add folder" aria-label="Add folder">+ Folder</button>
+        </div>
+      </div>
+      <nav id="file-tree"></nav>
+    </aside>
     <div id="gutter"><div id="gutter-inner"></div></div>
     <div id="area">
       <pre id="hl" aria-hidden="true"></pre>
-      <textarea id="input" spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off">public class Main {
-
-    public static void main(String[] args) {
-        System.out.println("Hello, Editatron 2000!");
-
-        for (int i = 0; i &lt; 3; i++) {
-            System.out.println("i = " + i);
-        }
-    }
-}</textarea>
+      <textarea id="input" spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off"></textarea>
     </div>
   </div>
+  <div id="status" role="status">Connecting…</div>
 </main>
 <script src="change.js"></script>
 <script src="editor.js"></script>
 <script src="collab.js"></script>
+<script src="project.js"></script>
 </body>
 </html>
