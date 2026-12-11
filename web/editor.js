@@ -11,6 +11,13 @@
 //   editor.insert(text)        -> void   insert at the caret, replacing selection
 //   editor.onChange(fn)        -> unsubscribe  fn receives the new value
 //   editor.focus()             -> void
+//
+// Collab hooks (used by collab.js):
+//   editor.applyRemote(hunks)       -> boolean applied to the doc, caret preserved
+//   editor.onUserEdit(fn)           -> unsubscribe, fn(before, after) per burst
+//   editor.setUndoHandlers({undo, redo, sync}) -> void  buttons call these
+//   editor.syncHistoryButtons(canUndo, canRedo) -> void
+
 
 (() => {
   "use strict";
@@ -93,13 +100,76 @@
     redoButton.disabled = !history.canRedo;
   }
 
+  /* ---------- collaboration plumbing (driven by collab.js) ---------- */
+
+  // When set, undo/redo go to the server instead of the local history.
+  let undoHandlers = null;
+  // Subscribers to user-driven edits: fn(before, after) per input burst.
+  const userEditListeners = [];
+
+  function applyRemote(hunks) {
+    // Apply server hunks without touching local history: the textarea is
+    // reset directly, listeners fire, caret/selection are preserved.
+    const before = ta.value;
+    let value = ta.value;
+    for (const h of [...hunks].sort((a, b) => b.start - a.start)) {
+      const start = h.start;
+      const removed = h.removed ?? "";
+      const inserted = h.inserted ?? "";
+      if (value.slice(start, start + removed.length) !== removed) return false;
+      value = value.slice(0, start) + inserted + value.slice(start + removed.length);
+    }
+    if (value === before) return true;
+    const selStart = ta.selectionStart;
+    const selEnd = ta.selectionEnd;
+    const shift = (pos, atOrBefore) => {
+      let p = pos;
+      for (const h of hunks) {
+        const end = h.start + (h.removed ?? "").length;
+        if (p > end || (atOrBefore && p === end && (h.inserted ?? ""))) {
+          p += (h.inserted ?? "").length - (h.removed ?? "").length;
+        }
+      }
+      return p;
+    };
+    ta.value = value;
+    ta.setSelectionRange(
+      Math.min(shift(selStart, true), value.length),
+      Math.min(shift(selEnd, false), value.length),
+    );
+    lastValue = value;
+    update();
+    return true;
+  }
+
+  function fireUserEdits(before, after) {
+    for (const fn of userEditListeners) fn(before, after);
+  }
+
+  function setUndoHandlers(handlers) {
+    undoHandlers = handlers;
+  }
+
+  function syncHistoryButtons(canUndo, canRedo) {
+    undoButton.disabled = !canUndo;
+    redoButton.disabled = !canRedo;
+  }
+
   function undo() {
+    if (undoHandlers) {
+      undoHandlers.undo();
+      return;
+    }
     if (!history.undo()) return;
     lastValue = ta.value;
     update();
   }
 
   function redo() {
+    if (undoHandlers) {
+      undoHandlers.redo();
+      return;
+    }
     if (!history.redo()) return;
     lastValue = ta.value;
     update();
@@ -135,6 +205,7 @@
   });
 
   // Tab inserts four spaces instead of moving focus.
+
   ta.addEventListener("keydown", (e) => {
     const modifier = e.ctrlKey || e.metaKey;
     if (modifier && e.key.toLowerCase() === "z") {
@@ -161,6 +232,7 @@
   ta.addEventListener("input", (e) => {
     const beforeSelection = pendingInput?.selection || selection();
     recordChange(lastValue, ta.value, beforeSelection, selection(), pendingInput?.inputType || e.inputType, true);
+    fireUserEdits(lastValue, ta.value);
     update();
   });
 
@@ -181,6 +253,17 @@
     insert(text) {
       replaceSelection(String(text));
     },
+    applyRemote,
+    onUserEdit(fn) {
+      if (typeof fn !== "function") throw new TypeError("onUserEdit expects a function");
+      userEditListeners.push(fn);
+      return () => {
+        const i = userEditListeners.indexOf(fn);
+        if (i !== -1) userEditListeners.splice(i, 1);
+      };
+    },
+    setUndoHandlers,
+    syncHistoryButtons,
     undo,
     redo,
     onChange(fn) {
