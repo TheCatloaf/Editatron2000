@@ -78,6 +78,25 @@ class ProjectOperationsTest(unittest.TestCase):
         self.assertIsNone(connection.current_file)
         self.assertEqual(room.members, set())
 
+    def test_server_save_is_not_reported_as_external_change(self):
+        (self.root / "Main.java").write_text("hello")
+        room = self.server.room("Main.java")
+        room.doc = "hello world"
+        (self.root / "Main.java").write_text(room.doc)
+
+        self.assertFalse(self.server.refresh_external_file("Main.java"))
+
+    def test_external_edit_refreshes_room(self):
+        (self.root / "Main.java").write_text("before")
+        room = self.server.room("Main.java")
+        old_rev = room.rev
+        (self.root / "Main.java").write_text("after")
+
+        self.assertTrue(self.server.refresh_external_file("Main.java"))
+        self.assertEqual(room.doc, "after")
+        self.assertEqual(room.initial, "after")
+        self.assertEqual(room.rev, old_rev + 1)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

@@ -207,6 +207,12 @@ class Server:
         seq = message.get("seq", 0)
         try:
             with room.lock:
+                if message.get("base") != room.rev:
+                    current = room.load_doc()
+                    current["rebase"] = True
+                    connection.send(current)
+                    print(f"[ws] {connection.id} stale base on {name}: {message.get('base')} != {room.rev}")
+                    return
                 entry = room.apply(connection.id, seq, message.get("hunks", []), now_ms())
         except ResyncNeeded as exc:
             current = room.load_doc()
@@ -397,32 +403,28 @@ class Server:
                 self.broadcast_project({"type": "file_removed", "file": name})
             for name in sorted(current.keys() & previous.keys()):
                 if current[name] != previous[name]:
-                    self.refresh_external_file(name)
-                    self.broadcast_project({"type": "file_changed", "file": name})
+                    if self.refresh_external_file(name):
+                        self.broadcast_project({"type": "file_changed", "file": name})
 
     def refresh_external_file(self, name):
         with self.rooms_lock:
             room = self.rooms.get(name)
         if not room:
-            return
+            return False
         try:
             text = room.path.read_text()
         except OSError:
-            return
+            return False
         with room.lock:
             if text == room.doc:
-                return
+                return False
             room.initial = text
             room.doc = text
             room.rev += 1
             room.history.clear()
             room.undo_runs.clear()
             room.redo_runs.clear()
-            message = room.load_doc()
-            members = list(room.members)
-        for connection in members:
-            if connection.alive:
-                connection.send(message)
+        return True
 
     # -- http -------------------------------------------------------------
 

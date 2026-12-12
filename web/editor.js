@@ -112,7 +112,8 @@
     // reset directly, listeners fire, caret/selection are preserved.
     const before = ta.value;
     let value = ta.value;
-    for (const h of [...hunks].sort((a, b) => b.start - a.start)) {
+    const ordered = [...hunks].sort((a, b) => a.start - b.start);
+    for (const h of [...ordered].reverse()) {
       const start = h.start;
       const removed = h.removed ?? "";
       const inserted = h.inserted ?? "";
@@ -122,20 +123,26 @@
     if (value === before) return true;
     const selStart = ta.selectionStart;
     const selEnd = ta.selectionEnd;
-    const shift = (pos, atOrBefore) => {
-      let p = pos;
-      for (const h of hunks) {
-        const end = h.start + (h.removed ?? "").length;
-        if (p > end || (atOrBefore && p === end && (h.inserted ?? ""))) {
-          p += (h.inserted ?? "").length - (h.removed ?? "").length;
-        }
+    const direction = ta.selectionDirection;
+    const shift = (pos) => {
+      let delta = 0;
+      for (const h of ordered) {
+        const start = h.start;
+        const removedLength = (h.removed ?? "").length;
+        const insertedLength = (h.inserted ?? "").length;
+        const end = start + removedLength;
+        if (pos < start) break;
+        if (pos === start && removedLength === 0) return pos + delta;
+        if (pos <= end) return start + delta + insertedLength;
+        delta += insertedLength - removedLength;
       }
-      return p;
+      return pos + delta;
     };
     ta.value = value;
     ta.setSelectionRange(
-      Math.min(shift(selStart, true), value.length),
-      Math.min(shift(selEnd, false), value.length),
+      Math.min(shift(selStart), value.length),
+      Math.min(shift(selEnd), value.length),
+      direction,
     );
     lastValue = value;
     update();
@@ -180,6 +187,7 @@
     const selectionBefore = selection();
     ta.setRangeText(text, ta.selectionStart, ta.selectionEnd, "end");
     recordChange(before, ta.value, selectionBefore, selection(), inputType);
+    fireUserEdits(before, ta.value);
     update();
   }
 
@@ -230,9 +238,10 @@
   });
 
   ta.addEventListener("input", (e) => {
+    const before = lastValue;
     const beforeSelection = pendingInput?.selection || selection();
-    recordChange(lastValue, ta.value, beforeSelection, selection(), pendingInput?.inputType || e.inputType, true);
-    fireUserEdits(lastValue, ta.value);
+    recordChange(before, ta.value, beforeSelection, selection(), pendingInput?.inputType || e.inputType, true);
+    fireUserEdits(before, ta.value);
     update();
   });
 
@@ -246,7 +255,13 @@
     setValue(text) {
       const before = ta.value;
       const selectionBefore = selection();
+      const direction = ta.selectionDirection;
       ta.value = String(text);
+      ta.setSelectionRange(
+        Math.min(selectionBefore.start, ta.value.length),
+        Math.min(selectionBefore.end, ta.value.length),
+        direction,
+      );
       recordChange(before, ta.value, selectionBefore, selection(), "setValue");
       update();
     },

@@ -136,11 +136,22 @@
 
     onLoad(message) {
       if (message.file !== this.file) return;
+      const rebase = message.rebase === true;
+      const localText = rebase ? this.editor.getValue() : null;
       this.rev = message.rev;
       this.ackedText = message.text;
       this.awaiting = false;
       this.pendingAfter = null;
       this.editor.setValue(message.text);
+      if (rebase && localText !== null && localText !== message.text) {
+        const hunks = diff(message.text, localText);
+        if (hunks.length) {
+          const seq = ++this.seq;
+          this.awaiting = true;
+          this.pendingAfter = localText;
+          this.send({ type: "change", file: this.file, base: this.rev, seq, hunks });
+        }
+      }
       this.syncButtons(message);
       document.getElementById("status").textContent = `${this.file} · revision ${this.rev}`;
     }
@@ -149,7 +160,7 @@
       if (this.rev < 0 || this.ackedText === null) return;
       if (this.awaiting) return;      // echo handler will send the next burst
       // No change in flight: the mirror was exactly ackedText before this burst.
-      const hunks = diff(before === this.ackedText ? before : this.ackedText, after);
+      const hunks = diff(this.ackedText, after);
       if (!hunks.length) return;
       const seq = ++this.seq;
       this.awaiting = true;
@@ -161,33 +172,39 @@
       if (message.file !== this.file) return;
 
       if (this.awaiting && message.origin === this.session && message.seq === this.seq) {
-        // Our echo: the server document now equals pendingAfter.
+        // Apply the echo's hunks to the known server text. Remote edits that
+        // arrived while this change was in flight are already reflected in
+        // this.ackedText, so pendingAfter alone is not authoritative.
+        const ackedAfter = applyHunks(this.ackedText, message.hunks);
+        if (ackedAfter === null) {
+          this.send({ type: "load", file: this.file });
+          return;
+        }
         this.rev = message.rev;
-        this.ackedText = this.pendingAfter;
+        this.ackedText = ackedAfter;
         this.pendingAfter = null;
         this.awaiting = false;
-        // The user may have kept typing while in flight: send the next burst.
+
         const mirror = this.editor.getValue();
-        if (mirror !== this.ackedText) {
-          const hunks = diff(this.ackedText, mirror);
-          if (hunks.length) {
-            const seq = ++this.seq;
-            this.awaiting = true;
-            this.pendingAfter = mirror;
-            this.send({ type: "change", file: this.file, base: this.rev, seq, hunks });
-          }
-        }
+        if (mirror === this.ackedText) return;
+        const hunks = diff(this.ackedText, mirror);
+        if (!hunks.length) return;
+        const seq = ++this.seq;
+        this.awaiting = true;
+        this.pendingAfter = mirror;
+        this.send({ type: "change", file: this.file, base: this.rev, seq, hunks });
         return;
       }
 
       // Remote change (another user, or an undo/redo echo): apply to mirror.
+      const ackedAfter = applyHunks(this.ackedText, message.hunks);
       const ok = this.editor.applyRemote(message.hunks);
       this.rev = message.rev;
-      if (ok) {
-        this.ackedText = this.editor.getValue();
-      } else {
+      if (!ok || ackedAfter === null) {
         // Mirror diverged from what the server expects — full resync.
         this.send({ type: "load", file: this.file });
+      } else {
+        this.ackedText = ackedAfter;
       }
       this.syncButtons(message);
     }
@@ -197,6 +214,22 @@
         this.editor.syncHistoryButtons(message.canUndo, message.canRedo === true);
       }
     }
+  }
+
+  function applyHunks(text, hunks) {
+    if (!Array.isArray(hunks)) return null;
+    let result = text;
+    for (const hunk of [...hunks].sort((a, b) => b.start - a.start)) {
+      if (!hunk || !Number.isInteger(hunk.start) || hunk.start < 0) return null;
+      const removed = hunk.removed ?? "";
+      const inserted = hunk.inserted ?? "";
+      if (result.slice(hunk.start, hunk.start + removed.length) !== removed) return null;
+      result =
+        result.slice(0, hunk.start) +
+        inserted +
+        result.slice(hunk.start + removed.length);
+    }
+    return result;
   }
 
   /* ---------- hunk diff (one hunk: shared prefix/suffix trimmed) --------- */
